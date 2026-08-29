@@ -10,8 +10,8 @@ next-env.d.ts
 .env.backup.*
 .env*.local
 
-uploads/
-storage/
+/uploads/
+/storage/
 
 # Local-only compose tweaks, e.g. publishing the database port for host access.
 docker-compose.override.yml

@@ -1,0 +1,2 @@
+# Next.js serves this directory at the site root. Kept in git so the
+# Docker build stage that copies it has something to copy.
