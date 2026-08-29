@@ -26,7 +26,7 @@ openssl rand -base64 48
 docker compose up --build
 ```
 
-The app comes up on <http://localhost:3000>. The entrypoint applies migrations
+The app comes up on <http://localhost:9235>. The entrypoint applies migrations
 and seeds the catalogue on every boot, both idempotent.
 
 Set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before the first boot to create
@@ -35,15 +35,66 @@ admin's password, so those variables can be removed afterwards.
 
 ### Local development
 
-Postgres in Docker, the app on the host:
+**The database port is not published.** Postgres is reachable only from inside
+the compose network, at `db:5432`. That is deliberate: a published database port
+on a server is exposed to whatever can reach that host, and default credentials
+plus an open Postgres port is a routinely scanned-for combination.
+
+To run the app on the host against the containerised database, publish the port
+locally with an override file. It is gitignored, so it never reaches the server:
+
+```yaml
+# docker-compose.override.yml
+services:
+  db:
+    ports:
+      # Loopback only -- "5433:5432" without the address binds to every interface.
+      - "127.0.0.1:5433:5432"
+```
+
+Then:
 
 ```bash
-docker compose up -d db      # publishes on 5433, so it cannot clash with a local 5432
+docker compose up -d db
 npm install
 npx prisma migrate dev
 npm run seed
 npm run dev
 ```
+
+For a one-off query without publishing anything, use the container directly:
+
+```bash
+docker compose exec db psql -U manufacturing -d manufacturing
+```
+
+### Serving a domain
+
+The app is domain-agnostic. Leave `APP_URL` unset and it takes its public origin
+from the request, so the same image serves `localhost:9235`, a staging host and
+production without a rebuild. Your proxy needs to forward two headers:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:9235;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Forwarded-Host  $host;
+    proxy_set_header X-Forwarded-Proto $scheme;   # required for HTTPS
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+}
+```
+
+`X-Forwarded-Proto` matters twice over: it decides whether session cookies are
+marked `secure`, and it puts the right scheme in emailed tracking links. Without
+it an HTTPS deployment emails `http://` links; with it wrongly set on a
+plain-HTTP deployment, the login cookie is never returned and signing in appears
+to fail silently.
+
+**When to set `APP_URL` anyway.** The fallback trusts the forwarded host, so a
+forged `Host` on an order placed with someone else's email address could put an
+attacker's domain into that person's confirmation link. Behind a proxy that
+rewrites the header this cannot happen. If the app is reachable directly from
+untrusted networks, set `APP_URL` to pin the origin.
 
 ---
 

@@ -32,8 +32,13 @@ export const env = {
   get appSecret(): string {
     return required("APP_SECRET");
   },
+  /**
+   * Configured public origin, or "" when unset. Prefer publicBaseUrl() from
+   * lib/base-url, which falls back to the request's forwarded host so one
+   * image can serve any domain.
+   */
   get appUrl(): string {
-    return optional("APP_URL", "http://localhost:3000").replace(/\/$/, "");
+    return optional("APP_URL", "").replace(/\/$/, "");
   },
   get uploadDir(): string {
     return optional("UPLOAD_DIR", "./storage/uploads");

@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
-import { env } from "@/lib/env";
+import { isSecureRequest } from "@/lib/base-url";
 import {
   createSessionToken,
   readSessionToken as readSessionTokenImpl,
@@ -29,7 +29,9 @@ export async function startSession(user: { id: string; email: string }): Promise
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: env.isProduction,
+    // Tied to the request scheme, not NODE_ENV: a secure cookie on a
+    // plain-HTTP deployment is never sent back, and login just silently fails.
+    secure: await isSecureRequest(),
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   });

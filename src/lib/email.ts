@@ -61,15 +61,15 @@ function indent(text: string): string {
   return text.split("\n").map((line) => `  | ${line}`).join("\n");
 }
 
-export function trackingUrl(publicToken: string): string {
-  return `${env.appUrl}/track/${publicToken}`;
+export function trackingUrl(baseUrl: string, publicToken: string): string {
+  return `${baseUrl}/track/${publicToken}`;
 }
 
 export function orderConfirmation(order: {
   reference: string;
   customerName: string;
   publicToken: string;
-}, shopName: string): Mail {
+}, shopName: string, baseUrl: string): Mail {
   return {
     to: "",
     subject: `${shopName}: we have your order ${order.reference}`,
@@ -81,7 +81,7 @@ export function orderConfirmation(order: {
       "We are reviewing the files now and will confirm the price and lead time shortly.",
       "",
       "You can follow the job here at any time:",
-      trackingUrl(order.publicToken),
+      trackingUrl(baseUrl, order.publicToken),
       "",
       "-- " + shopName,
     ].join("\n"),
@@ -92,7 +92,7 @@ export function statusUpdate(order: {
   reference: string;
   customerName: string;
   publicToken: string;
-}, message: string, shopName: string): Mail {
+}, message: string, shopName: string, baseUrl: string): Mail {
   return {
     to: "",
     subject: `${shopName}: update on order ${order.reference}`,
@@ -102,7 +102,7 @@ export function statusUpdate(order: {
       message,
       "",
       "Full details:",
-      trackingUrl(order.publicToken),
+      trackingUrl(baseUrl, order.publicToken),
       "",
       "-- " + shopName,
     ].join("\n"),
@@ -115,7 +115,7 @@ export function newOrderNotification(order: {
   customerEmail: string;
   itemCount: number;
   needsReview: boolean;
-}): Mail {
+}, baseUrl: string): Mail {
   return {
     to: env.smtp.notifyTo,
     subject:
@@ -127,7 +127,7 @@ export function newOrderNotification(order: {
         ? "At least one item could not be priced automatically and needs a manual quote."
         : "All items were priced automatically.",
       "",
-      `${env.appUrl}/admin/orders`,
+      `${baseUrl}/admin/orders`,
     ].join("\n"),
   };
 }

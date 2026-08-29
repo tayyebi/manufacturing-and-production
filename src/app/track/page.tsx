@@ -39,6 +39,9 @@ const MESSAGES: Record<string, string> = {
   throttled: "Too many lookups from this connection. Please wait a few minutes.",
 };
 
+// Live operator data: never prerender or cache it.
+export const dynamic = "force-dynamic";
+
 export default async function TrackLookupPage({
   searchParams,
 }: {

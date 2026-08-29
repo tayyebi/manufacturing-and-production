@@ -17,6 +17,9 @@ interface StoredWarning {
   message: string;
 }
 
+// Live operator data: never prerender or cache it.
+export const dynamic = "force-dynamic";
+
 export default async function AdminOrderPage({
   params,
 }: {

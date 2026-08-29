@@ -7,6 +7,9 @@ import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Processes" };
 
+// Live operator data: never prerender or cache it.
+export const dynamic = "force-dynamic";
+
 export default async function ProcessesPage() {
   const [settings, services] = await Promise.all([
     getSettings(),

@@ -6,6 +6,9 @@ import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Settings" };
 
+// Live operator data: never prerender or cache it.
+export const dynamic = "force-dynamic";
+
 export default async function SettingsPage() {
   const settings = await getSettings();
 

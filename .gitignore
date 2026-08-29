@@ -12,6 +12,9 @@ next-env.d.ts
 uploads/
 storage/
 
+# Local-only compose tweaks, e.g. publishing the database port for host access.
+docker-compose.override.yml
+
 .DS_Store
 *.log
 coverage/

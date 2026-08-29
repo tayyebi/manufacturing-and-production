@@ -6,9 +6,11 @@ services:
       POSTGRES_USER: manufacturing
       POSTGRES_PASSWORD: manufacturing
       POSTGRES_DB: manufacturing
-    # Published on 5433 so it cannot collide with a Postgres already on 5432.
-    ports:
-      - "5433:5432"
+    # Deliberately NOT published to the host. The app reaches it over the compose
+    # network at db:5432; nothing outside needs to. Publishing it would expose
+    # Postgres on the server's public interface, which is how these get found.
+    # For host-side access during development, see docker-compose.override.yml
+    # in the README -- bind that to 127.0.0.1, never 0.0.0.0.
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -26,7 +28,9 @@ services:
     environment:
       DATABASE_URL: postgresql://manufacturing:manufacturing@db:5432/manufacturing?schema=public
       APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env before starting}
-      APP_URL: ${APP_URL:-http://localhost:3000}
+      # Leave unset to serve any domain: the origin is taken from the
+      # forwarded host. Set it to pin one origin. See README.
+      APP_URL: ${APP_URL:-}
       UPLOAD_DIR: /data/uploads
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
       MAX_FILES_PER_ORDER: ${MAX_FILES_PER_ORDER:-10}
@@ -38,8 +42,9 @@ services:
       MAIL_NOTIFY_TO: ${MAIL_NOTIFY_TO:-}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@example.com}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    # Published on 9235; the container still listens on 3000 internally.
     ports:
-      - "3000:3000"
+      - "9235:3000"
     volumes:
       # Uploaded parts outlive the container and are never inside the web root.
       - uploads:/data/uploads

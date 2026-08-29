@@ -1,5 +1,6 @@
 import { OrderStatus, type Prisma } from "@prisma/client";
 import { generatePublicToken, generateReference } from "@/lib/auth";
+import { publicBaseUrl } from "@/lib/base-url";
 import { prisma } from "@/lib/db";
 import {
   newOrderNotification,
@@ -242,7 +243,8 @@ export async function createOrder(input: OrderRequestInput): Promise<CreatedOrde
 
   // Mail is sent after the transaction commits: a mail outage must never lose
   // an order that the customer has already been told was placed.
-  const confirmation = orderConfirmation(order, settings.shopName);
+  const baseUrl = await publicBaseUrl();
+  const confirmation = orderConfirmation(order, settings.shopName, baseUrl);
   await Promise.all([
     sendMail({ ...confirmation, to: order.customerEmail }),
     sendMail(
@@ -252,7 +254,7 @@ export async function createOrder(input: OrderRequestInput): Promise<CreatedOrde
         customerEmail: order.customerEmail,
         itemCount: lines.length,
         needsReview,
-      }),
+      }, baseUrl),
     ),
   ]);
 
@@ -322,8 +324,8 @@ export async function transitionOrder(
   ]);
 
   if (options.notifyCustomer) {
-    const settings = await getSettings();
-    const mail = statusUpdate(order, message, settings.shopName);
+    const [settings, baseUrl] = await Promise.all([getSettings(), publicBaseUrl()]);
+    const mail = statusUpdate(order, message, settings.shopName, baseUrl);
     await sendMail({ ...mail, to: order.customerEmail });
   }
 }
