@@ -1,0 +1,267 @@
+// Manufacturing order platform.
+//
+// Money convention: every *computed* money field is an Int in the currency's
+// minor unit (cents, rial, ...). Rate inputs that an operator types (price per
+// gram, hourly rate) are Decimal, because they are legitimately fractional --
+// they get multiplied out and rounded to Int exactly once, in the quote engine.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  SUBMITTED
+  QUOTED
+  ACCEPTED
+  IN_PRODUCTION
+  SHIPPED
+  COMPLETED
+  CANCELLED
+}
+
+/// A line of business. The `key` selects which quote engine prices its items,
+/// so adding CNC later is: insert a row + add one engine file.
+model ServiceType {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  label     String
+  blurb     String?
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  processes  Process[]
+  materials  Material[]
+  orderItems OrderItem[]
+}
+
+/// A machine / method within a service (FDM, SLA, 3-axis mill, ...).
+model Process {
+  id            String  @id @default(cuid())
+  serviceTypeId String
+  key           String
+  label         String
+  description   String?
+
+  /// One-off cost per part to set the job up, in minor units.
+  setupFeeMinor   Int     @default(0)
+  /// Machine time cost, in minor units per hour.
+  hourlyRateMinor Decimal @db.Decimal(12, 4)
+
+  /// Material this machine lays down per hour at `defaultLayerHeight`. The
+  /// engine scales it linearly with the chosen layer height.
+  throughputCm3PerHour Decimal @db.Decimal(10, 4)
+  /// Fixed per-layer overhead (z-moves, travel, retractions) in seconds.
+  secondsPerLayer      Decimal @default(0) @db.Decimal(10, 4)
+
+  /// Usable build envelope in mm. An item whose bbox exceeds this is flagged.
+  buildVolumeX Float
+  buildVolumeY Float
+  buildVolumeZ Float
+
+  /// Selectable layer heights in mm, finest first.
+  layerHeights       Float[]
+  /// Fallback when the customer expresses no preference.
+  defaultLayerHeight Float
+
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  serviceType ServiceType @relation(fields: [serviceTypeId], references: [id], onDelete: Cascade)
+  materials   Material[]
+  orderItems  OrderItem[]
+
+  @@unique([serviceTypeId, key])
+  @@index([serviceTypeId])
+}
+
+/// A stock a part can be made from.
+model Material {
+  id            String @id @default(cuid())
+  serviceTypeId String
+  key           String
+  label         String
+
+  densityGPerCm3    Decimal @db.Decimal(8, 4)
+  /// Minor units per gram of material consumed.
+  pricePerGramMinor Decimal @db.Decimal(12, 4)
+  /// Multiplier on machine time -- some stocks simply run slower.
+  timeMultiplier    Decimal @default(1.0) @db.Decimal(6, 3)
+
+  /// Selectable colours/finishes. Empty means "not applicable".
+  colors    String[]
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  serviceType ServiceType @relation(fields: [serviceTypeId], references: [id], onDelete: Cascade)
+  /// Which processes can run this stock. Empty means "all in the service".
+  processes   Process[]
+  orderItems  OrderItem[]
+
+  @@unique([serviceTypeId, key])
+  @@index([serviceTypeId])
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  /// Human-facing reference, e.g. MP-2K4F7A.
+  reference   String      @unique
+  /// CSPRNG secret in the tracking URL. Grants read-only view of this order.
+  publicToken String      @unique
+  status      OrderStatus @default(SUBMITTED)
+
+  customerName  String
+  customerEmail String
+  customerPhone String?
+  company       String?
+
+  shippingLine1      String?
+  shippingLine2      String?
+  shippingCity       String?
+  shippingRegion     String?
+  shippingPostalCode String?
+  shippingCountry    String?
+
+  /// Customer-supplied notes for the whole job.
+  notes         String?
+  /// Operator-only notes. Never rendered on the tracking page.
+  internalNotes String?
+
+  currency      String @default("USD")
+  subtotalMinor Int    @default(0)
+  shippingMinor Int    @default(0)
+  taxMinor      Int    @default(0)
+  totalMinor    Int    @default(0)
+
+  /// True when any item tripped a quote-engine warning and a human should look.
+  needsReview Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items  OrderItem[]
+  events OrderEvent[]
+
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id            String @id @default(cuid())
+  orderId       String
+  serviceTypeId String
+  processId     String
+  materialId    String
+
+  quantity Int @default(1)
+
+  layerHeight Float?
+  /// 0..1 -- fraction of the interior filled.
+  infill      Float?
+  color       String?
+  /// Free-form extras the engine may price (support removal, polishing, ...).
+  options     Json    @default("{}")
+
+  /// Engine output, in minor units.
+  unitPriceMinor     Int
+  lineTotalMinor     Int
+  /// When set, an operator has overridden the engine for this line.
+  priceOverrideMinor Int?
+  /// Machine-readable engine warnings (oversize, thin walls, ...).
+  warnings           Json @default("[]")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// The part being made. Geometry lives on the file, not here -- a file's
+  /// measurements never change, so there is nothing to snapshot.
+  fileId String @unique
+
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  serviceType ServiceType  @relation(fields: [serviceTypeId], references: [id])
+  process     Process      @relation(fields: [processId], references: [id])
+  material    Material     @relation(fields: [materialId], references: [id])
+  file        UploadedFile @relation(fields: [fileId], references: [id])
+
+  @@index([orderId])
+}
+
+model UploadedFile {
+  id           String @id @default(cuid())
+  /// Opaque, generated path in the storage driver. Never derived from user input.
+  storageKey   String @unique
+  /// What the customer called it. Display only.
+  originalName String
+  extension    String
+  mimeType     String
+  sizeBytes    Int
+  sha256       String
+
+  // Measured once, at upload. Re-quoting an item with different options never
+  // needs to touch the stored bytes again.
+  volumeCm3           Float
+  surfaceAreaCm2      Float
+  sizeX               Float
+  sizeY               Float
+  sizeZ               Float
+  triangleCount       Int
+  /// Null when the mesh was too large to verify. See MeshAccumulator.
+  isClosed            Boolean?
+  degenerateTriangles Int      @default(0)
+
+  createdAt DateTime @default(now())
+
+  /// Absent until the order is submitted -- uploads are staged first, and
+  /// orphans left by abandoned sessions are swept up by `npm run sweep`.
+  orderItem OrderItem?
+
+  @@index([createdAt])
+}
+
+/// Append-only. Drives the admin history and the customer timeline.
+model OrderEvent {
+  id      String @id @default(cuid())
+  orderId String
+
+  kind            String
+  message         String
+  /// Whether this line appears on the public tracking page.
+  customerVisible Boolean @default(false)
+  /// Who did it: an admin email, or "system".
+  actor           String  @default("system")
+
+  fromStatus OrderStatus?
+  toStatus   OrderStatus?
+
+  createdAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  passwordHash String
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

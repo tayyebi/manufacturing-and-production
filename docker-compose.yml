@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: manufacturing
+      POSTGRES_PASSWORD: manufacturing
+      POSTGRES_DB: manufacturing
+    # Published on 5433 so it cannot collide with a Postgres already on 5432.
+    ports:
+      - "5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U manufacturing -d manufacturing"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://manufacturing:manufacturing@db:5432/manufacturing?schema=public
+      APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env before starting}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      UPLOAD_DIR: /data/uploads
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+      MAX_FILES_PER_ORDER: ${MAX_FILES_PER_ORDER:-10}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-orders@example.com}
+      MAIL_NOTIFY_TO: ${MAIL_NOTIFY_TO:-}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@example.com}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    ports:
+      - "3000:3000"
+    volumes:
+      # Uploaded parts outlive the container and are never inside the web root.
+      - uploads:/data/uploads
+
+volumes:
+  db-data:
+  uploads:

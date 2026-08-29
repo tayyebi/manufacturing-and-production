@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+/*
+  A shop-floor palette: neutral greys with one machine-orange accent used only
+  for actions and live prices. System fonts keep the build offline-safe.
+*/
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  --color-canvas: #ffffff;
+  --color-surface: #f6f7f9;
+  --color-raised: #ffffff;
+  --color-line: #e2e6eb;
+  --color-line-strong: #cbd2db;
+  --color-ink: #12151a;
+  --color-ink-muted: #5d656f;
+  --color-ink-faint: #8b939e;
+  --color-accent: #c2410c;
+  --color-accent-hover: #9a3412;
+  --color-accent-soft: #fff3ed;
+  --color-positive: #15803d;
+  --color-positive-soft: #f0fdf4;
+  --color-caution: #a16207;
+  --color-caution-soft: #fefce8;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    @theme {
+      --color-canvas: #0b0d11;
+      --color-surface: #12151b;
+      --color-raised: #171b22;
+      --color-line: #252b34;
+      --color-line-strong: #363e4a;
+      --color-ink: #e9ecf1;
+      --color-ink-muted: #98a1ae;
+      --color-ink-faint: #6b7482;
+      --color-accent: #fb7c45;
+      --color-accent-hover: #fd9366;
+      --color-accent-soft: #24170f;
+      --color-positive: #4ade80;
+      --color-positive-soft: #0e1a12;
+      --color-caution: #facc15;
+      --color-caution-soft: #1c1809;
+      --color-danger: #f87171;
+      --color-danger-soft: #1e1011;
+    }
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Numbers that sit in columns must not jitter as they change. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2
+           text-sm font-medium transition-colors disabled:opacity-50
+           disabled:cursor-not-allowed;
+  }
+
+  .btn-primary {
+    background-color: var(--color-accent);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--color-accent-hover);
+  }
+
+  .btn-secondary {
+    border: 1px solid var(--color-line-strong);
+    color: var(--color-ink);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-surface);
+  }
+
+  .btn-ghost {
+    color: var(--color-ink-muted);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    color: var(--color-ink);
+    background-color: var(--color-surface);
+  }
+
+  .card {
+    background-color: var(--color-raised);
+    border: 1px solid var(--color-line);
+    @apply rounded-lg;
+  }
+
+  .field {
+    @apply w-full rounded-md px-3 py-2 text-sm transition-colors;
+    background-color: var(--color-canvas);
+    border: 1px solid var(--color-line-strong);
+    color: var(--color-ink);
+  }
+  .field:focus {
+    border-color: var(--color-accent);
+  }
+  .field::placeholder {
+    color: var(--color-ink-faint);
+  }
+
+  .label {
+    @apply block text-xs font-medium uppercase tracking-wide mb-1.5;
+    color: var(--color-ink-muted);
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1
+           text-xs font-medium;
+  }
+}
