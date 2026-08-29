@@ -19,12 +19,23 @@ seeding a row and writing one quote engine — not reshaping the schema.
 ## Quick start
 
 ```bash
-cp .env.example .env
-# Generate a real secret and paste it into APP_SECRET:
-openssl rand -base64 48
-
-docker compose up --build
+./scripts/setup.sh
+docker compose up --build -d
 ```
+
+The wizard walks through each setting, validates it as you go, generates the
+secrets, and writes `.env` **only once every step has passed** — including a
+final check that `docker compose` accepts the result. A run you abandon or that
+fails validation leaves nothing behind, and an existing `.env` is backed up
+rather than replaced.
+
+```
+./scripts/setup.sh              # interactive
+./scripts/setup.sh --defaults   # non-interactive, everything generated
+./scripts/setup.sh --force      # replace an existing .env
+```
+
+Prefer to write it yourself? `.env.example` documents every variable.
 
 The app comes up on <http://localhost:9235>. The entrypoint applies migrations
 and seeds the catalogue on every boot, both idempotent.

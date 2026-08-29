@@ -3,9 +3,9 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: manufacturing
-      POSTGRES_PASSWORD: manufacturing
-      POSTGRES_DB: manufacturing
+      POSTGRES_USER: ${POSTGRES_USER:-manufacturing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?not set -- run ./scripts/setup.sh to generate .env}
+      POSTGRES_DB: ${POSTGRES_DB:-manufacturing}
     # Deliberately NOT published to the host. The app reaches it over the compose
     # network at db:5432; nothing outside needs to. Publishing it would expose
     # Postgres on the server's public interface, which is how these get found.
@@ -14,7 +14,8 @@ services:
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U manufacturing -d manufacturing"]
+      # $$ escapes compose interpolation so the container's shell expands these.
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -26,7 +27,10 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://manufacturing:manufacturing@db:5432/manufacturing?schema=public
+      # Built from the same values the db service uses, and always pointing at the
+      # compose network. This deliberately overrides any DATABASE_URL in .env,
+      # which exists only for host-side tooling.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-manufacturing}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-manufacturing}?schema=public
       APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env before starting}
       # Leave unset to serve any domain: the origin is taken from the
       # forwarded host. Set it to pin one origin. See README.
@@ -42,9 +46,9 @@ services:
       MAIL_NOTIFY_TO: ${MAIL_NOTIFY_TO:-}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@example.com}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
-    # Published on 9235; the container still listens on 3000 internally.
+    # The container always listens on 3000; only the host side is configurable.
     ports:
-      - "9235:3000"
+      - "${APP_PORT:-9235}:3000"
     volumes:
       # Uploaded parts outlive the container and are never inside the web root.
       - uploads:/data/uploads
